@@ -1,0 +1,1376 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>AVD-Förderrechner – Altersvorsorgedepot vs. Riester</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f5f5f7;
+    --card: #ffffff;
+    --text: #1d1d1f;
+    --text2: #6e6e73;
+    --accent: #0071e3;
+    --tint: rgba(0, 113, 227, 0.07);
+    --line: rgba(0, 0, 0, 0.08);
+    --field: #f5f5f7;
+    --seg-bg: rgba(118, 118, 128, 0.12);
+    --seg-on: #ffffff;
+    --switch-off: rgba(120, 120, 128, 0.2);
+    --danger: #d70015;
+    --warn-bg: #fff8e6;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 6px 20px rgba(0, 0, 0, 0.04);
+    --tip-bg: rgba(29, 29, 31, 0.92);
+    --tip-text: #f5f5f7;
+    /* Diagramm-Serien: feste Farbe je Szenario (CVD-geprüfte Reihenfolge C, A, B, D); B gestrichelt, D gepunktet */
+    --s-a: #f47230;
+    --s-b: #00b894;
+    --s-c: #257de0;
+    --s-d: #f2a600;
+    --grid: rgba(0, 0, 0, 0.06);
+    --radius: 18px;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #000000;
+      --card: #1c1c1e;
+      --text: #f5f5f7;
+      --text2: #98989d;
+      --accent: #2997ff;
+      --tint: rgba(41, 151, 255, 0.12);
+      --line: rgba(255, 255, 255, 0.1);
+      --field: #2c2c2e;
+      --seg-bg: rgba(118, 118, 128, 0.24);
+      --seg-on: #636366;
+      --switch-off: rgba(120, 120, 128, 0.36);
+      --danger: #ff453a;
+      --warn-bg: rgba(255, 214, 10, 0.1);
+      --shadow: none;
+      --tip-bg: rgba(242, 242, 247, 0.95);
+      --tip-text: #1d1d1f;
+      --s-a: #e76624;
+      --s-b: #00a888;
+      --s-c: #338ced;
+      --s-d: #d28e05;
+      --grid: rgba(255, 255, 255, 0.08);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.45 var(--font);
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input { font: inherit; color: inherit; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+
+  .page { max-width: 1100px; margin: 0 auto; padding: 40px 24px 64px; }
+  .head { margin: 0 4px 28px; }
+  .head h1 { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; margin: 0; line-height: 1.15; }
+  .head p { margin: 4px 0 0; color: var(--text2); font-size: 17px; }
+
+  .layout { display: grid; gap: 20px; }
+  @media (min-width: 900px) {
+    .layout { grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 24px; align-items: start; }
+    .results { position: sticky; top: 20px; }
+  }
+  .inputs, .results { display: grid; gap: 16px; align-content: start; min-width: 0; }
+
+  .card {
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 20px 22px;
+    min-width: 0;
+  }
+  .card h2 { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; margin: 0; }
+  .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+  .muted { color: var(--text2); }
+  .small { font-size: 13px; }
+
+  /* Zeilen im iOS-Stil */
+  .row {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    gap: 8px 12px; padding: 11px 0; border-bottom: 1px solid var(--line);
+  }
+  .row:last-child { border-bottom: 0; }
+  .row.stack { flex-direction: column; align-items: stretch; }
+  .row-label { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 0; }
+  .row-label label, .row > label { cursor: default; }
+  .group-title {
+    font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+    color: var(--text2); margin: 18px 0 2px;
+  }
+  .group-title:first-child { margin-top: 4px; }
+  .hint { flex-basis: 100%; font-size: 12px; color: var(--text2); margin: -2px 0 0; text-align: right; }
+  .err { flex-basis: 100%; font-size: 12px; color: var(--danger); margin: -2px 0 0; text-align: right; }
+
+  /* Eingabefelder */
+  .input-wrap {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--field); border-radius: 10px;
+    height: 36px; padding: 0 12px; width: 150px; flex: none;
+  }
+  .input-wrap.w-year { width: 96px; }
+  .input-wrap.w-pct { width: 124px; }
+  .input-wrap:focus-within { box-shadow: 0 0 0 3px var(--tint), 0 0 0 1px var(--accent); }
+  .input-wrap.invalid { box-shadow: 0 0 0 1px var(--danger); }
+  .input-wrap input {
+    border: 0; background: transparent; outline: none; min-width: 0; width: 100%;
+    text-align: right; font-variant-numeric: tabular-nums; padding: 0;
+  }
+  .input-wrap input::placeholder { color: var(--text2); opacity: 0.8; }
+  .unit { color: var(--text2); font-size: 14px; white-space: nowrap; }
+
+  .stepper { display: flex; align-items: center; background: var(--field); border-radius: 10px; height: 36px; flex: none; }
+  .stepper button {
+    width: 36px; height: 36px; border: 0; background: transparent; cursor: pointer;
+    font-size: 18px; color: var(--accent); border-radius: 10px;
+  }
+  .stepper button:disabled { color: var(--text2); opacity: 0.4; cursor: default; }
+  .stepper input {
+    width: 34px; border: 0; background: transparent; text-align: center; outline: none;
+    font-variant-numeric: tabular-nums; padding: 0;
+  }
+  .stepper:focus-within { box-shadow: 0 0 0 3px var(--tint), 0 0 0 1px var(--accent); }
+
+  /* Segmented Control */
+  .seg { display: flex; background: var(--seg-bg); border-radius: 9px; padding: 2px; position: relative; }
+  .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+  .seg label {
+    flex: 1 1 0; text-align: center; padding: 6px 6px; border-radius: 7px;
+    font-size: 13px; font-weight: 500; cursor: pointer; line-height: 1.25; min-width: 0;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .seg label small { display: block; font-size: 11px; font-weight: 400; color: var(--text2); }
+  .seg input:checked + label { background: var(--seg-on); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.04); }
+  .seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  /* Toggle-Switch */
+  .switch { position: relative; display: inline-block; width: 51px; height: 31px; flex: none; }
+  .switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+  .switch .track { position: absolute; inset: 0; border-radius: 999px; background: var(--switch-off); transition: background-color 0.2s ease; }
+  .switch .track::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%;
+    background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+    transition: transform 0.2s ease;
+  }
+  .switch input:checked + .track { background: var(--accent); }
+  .switch input:checked + .track::after { transform: translateX(20px); }
+  .switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .switch.sm { width: 38px; height: 23px; }
+  .switch.sm .track::after { width: 19px; height: 19px; }
+  .switch.sm input:checked + .track::after { transform: translateX(15px); }
+
+  /* Chips */
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; flex-basis: 100%; }
+  .chip {
+    border: 0; background: var(--field); border-radius: 999px; padding: 4px 12px;
+    font-size: 13px; cursor: pointer; color: var(--text);
+  }
+  .chip.active { background: var(--tint); color: var(--accent); font-weight: 500; }
+  .chip:focus-visible, .linkbtn:focus-visible, .disclosure:focus-visible, .info:focus-visible, .stepper button:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
+
+  /* Info-Icon */
+  .info {
+    width: 17px; height: 17px; border-radius: 50%; border: 1px solid var(--text2);
+    background: transparent; color: var(--text2); font: italic 600 11px/1 Georgia, "Times New Roman", serif;
+    display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: help; flex: none;
+    opacity: 0.75;
+  }
+  .info:hover { opacity: 1; }
+  .tooltip {
+    position: fixed; z-index: 50; max-width: 270px; padding: 8px 11px; border-radius: 10px;
+    background: var(--tip-bg); color: var(--tip-text); font-size: 13px; line-height: 1.4;
+    pointer-events: none; opacity: 0; visibility: hidden;
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  }
+  .tooltip.show { opacity: 1; visibility: visible; }
+
+  .linkbtn {
+    border: 0; background: none; color: var(--accent); cursor: pointer; padding: 4px 0; font-size: 15px;
+  }
+  .linkbtn.danger { color: var(--danger); font-size: 13px; }
+
+  /* Ein-/Ausklappen */
+  .collapse {
+    display: grid; grid-template-rows: 0fr; opacity: 0;
+    transition: grid-template-rows 0.3s ease, opacity 0.25s ease;
+  }
+  .collapse.open { grid-template-rows: 1fr; opacity: 1; }
+  .collapse > .inner { overflow: hidden; min-height: 0; }
+  @media (prefers-reduced-motion: reduce) {
+    .collapse, .switch .track, .switch .track::after, .chev { transition: none !important; }
+  }
+
+  .disclosure {
+    width: 100%; display: flex; align-items: center; justify-content: space-between;
+    border: 0; background: none; padding: 0; cursor: pointer; text-align: left;
+    font-size: 17px; font-weight: 600; color: var(--text);
+  }
+  .chev { width: 10px; height: 10px; border-right: 2px solid var(--text2); border-bottom: 2px solid var(--text2); transform: rotate(45deg) translate(-2px, -2px); transition: transform 0.3s ease; }
+  .disclosure[aria-expanded="true"] .chev { transform: rotate(-135deg) translate(-2px, -2px); }
+
+  /* Kinder */
+  .kind { padding: 4px 0 6px; border-bottom: 1px solid var(--line); }
+  .kinder-liste > .collapse:last-child .kind { border-bottom: 0; }
+  .kind-head { display: flex; justify-content: space-between; align-items: center; padding-top: 8px; }
+  .kind-title { font-weight: 600; font-size: 14px; }
+  .kind .row { padding: 8px 0; border-bottom: 0; }
+  .leer { color: var(--text2); font-size: 14px; padding: 8px 0; margin: 0; }
+
+  /* Ergebnisse */
+  .hero { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px 24px; flex-wrap: wrap; margin: 10px 0 14px; }
+  .kpi-label { font-size: 13px; color: var(--text2); display: flex; align-items: center; gap: 6px; }
+  .kpi-big { font-size: 60px; font-weight: 300; letter-spacing: -0.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .kpi-mid { font-size: 40px; font-weight: 300; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .hero-side { display: grid; gap: 10px; }
+  .kpi-small .v { font-size: 20px; font-weight: 400; font-variant-numeric: tabular-nums; }
+  .kpi-small .v small { font-size: 13px; color: var(--text2); }
+
+  .rows { margin: 0; }
+  .rows .r { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .rows .r:last-child { border-bottom: 0; }
+  .rows dt { color: var(--text2); display: flex; align-items: center; gap: 6px; margin: 0; }
+  .rows dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+  .rows .r.sum dt, .rows .r.sum dd { color: var(--text); font-weight: 600; }
+  .rows .r.dim dd { color: var(--text2); }
+
+  .foot { font-size: 12px; color: var(--text2); margin: 10px 0 0; }
+  .tips { list-style: none; margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); display: grid; gap: 6px; }
+  .tips:empty { display: none; }
+  .tips li { font-size: 13px; color: var(--text2); padding-left: 14px; position: relative; }
+  .tips li::before { content: ""; position: absolute; left: 0; top: 0.55em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); opacity: 0.7; }
+
+  .warnungen { background: var(--warn-bg); border-radius: 14px; padding: 12px 16px; font-size: 14px; }
+  .warnungen p { margin: 0; }
+  .warnungen p + p { margin-top: 4px; }
+
+  .head-toggles { display: flex; gap: 16px; flex-wrap: wrap; }
+  .mini-toggle { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text2); }
+  .sub { font-size: 13px; color: var(--text2); margin: 0 0 8px; }
+
+  /* Vergleichstabelle */
+  .tbl-wrap { overflow-x: auto; margin: 0 -5px; }
+  .cmp { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px; }
+  .cmp th, .cmp td { padding: 8px 5px; text-align: right; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .cmp td { white-space: nowrap; }
+  .cmp thead th { border-bottom: 0; font-weight: 400; vertical-align: bottom; padding-bottom: 10px; }
+  .cmp th[scope="row"] { text-align: left; font-weight: 400; color: var(--text2); }
+  .cmp th[scope="row"] .lbl { display: inline-flex; align-items: center; gap: 6px; }
+  .cmp tr.grp th { padding: 16px 6px 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text2); text-align: left; border-bottom: 0; }
+  .cmp tr.strong td, .cmp tr.strong th[scope="row"] { font-weight: 600; color: var(--text); }
+  .cmp tr:last-child td, .cmp tr:last-child th { border-bottom: 0; }
+  .cmp .best { background: var(--tint); }
+  .cmp thead .best { border-radius: 12px 12px 0 0; }
+  .cmp tbody tr:last-child .best { border-radius: 0 0 12px 12px; }
+  .sc-head { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+  .sc-id { display: inline-flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 300; }
+  .sc-name { font-size: 12px; color: var(--text2); line-height: 1.25; }
+  .badge { font-size: 11px; color: var(--accent); font-weight: 500; }
+  .sub2 { display: block; font-size: 12px; color: var(--text2); font-weight: 400; }
+  .pos { color: var(--text); }
+
+  .karten { display: none; gap: 12px; }
+  .sc-card { background: var(--field); border-radius: 14px; padding: 14px 16px; }
+  .sc-card.best { background: var(--tint); }
+  .sc-card h3 { margin: 0; font-size: 16px; font-weight: 600; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .sc-card .desc { font-size: 12px; color: var(--text2); margin: 2px 0 6px; }
+  .sc-card .rows .r { padding: 6px 0; }
+  .sc-card .grp { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text2); padding: 10px 0 0; }
+  @media (max-width: 640px) {
+    .tbl-wrap { display: none; }
+    .karten { display: grid; }
+  }
+
+  .breakeven { margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--field); font-size: 14px; }
+  .breakeven:empty { display: none; }
+
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 20px; margin-top: 18px; }
+  .stat .v { font-size: 19px; font-variant-numeric: tabular-nums; }
+
+  /* Diagramm */
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 6px 0 4px; font-size: 13px; color: var(--text2); }
+  .legend:empty { display: none; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .chart { position: relative; min-height: 200px; margin-top: 6px; }
+  .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .chart svg:focus { outline: none; }
+  .chart svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+  .chart .grid { stroke: var(--grid); stroke-width: 1; }
+  .chart .axis { stroke: var(--line); stroke-width: 1; }
+  .chart .tick { fill: var(--text2); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .chart .endlbl { fill: var(--text2); font-size: 12px; font-weight: 600; }
+  .chart .xhair { stroke: var(--text2); stroke-width: 1; opacity: 0.5; }
+  .chart-tip {
+    position: absolute; top: 0; left: 0; z-index: 2; pointer-events: none;
+    background: var(--card); border-radius: 10px; padding: 8px 10px; font-size: 12px; min-width: 170px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12), 0 0 0 0.5px var(--line); display: none;
+  }
+  .chart-tip .t { color: var(--text2); margin-bottom: 4px; }
+  .chart-tip .r { display: flex; align-items: center; gap: 8px; padding: 1px 0; }
+  .chart-tip .key { width: 14px; height: 0; border-top: 2px solid; flex: none; }
+  .chart-tip .val { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+  .chart-tip .nm { color: var(--text2); margin-left: auto; padding-left: 8px; }
+  .legend .key { width: 16px; height: 0; border-top: 2px solid; }
+
+  .notes h2 { font-size: 15px; }
+  .notes ul { margin: 8px 0 0; padding-left: 18px; color: var(--text2); font-size: 13px; display: grid; gap: 3px; }
+
+  @media (max-width: 520px) {
+    .page { padding: 24px 14px 48px; }
+    .head h1 { font-size: 28px; }
+    .card { padding: 16px 16px; }
+    .kpi-big { font-size: 52px; }
+    .input-wrap { width: 136px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="head">
+    <h1>AVD-Förderrechner</h1>
+    <p>Altersvorsorgedepot vs. Riester</p>
+  </header>
+
+  <noscript><p class="card">Bitte JavaScript aktivieren – der Rechner läuft vollständig lokal im Browser.</p></noscript>
+
+  <main class="layout">
+    <!-- ================= Eingaben ================= -->
+    <form class="inputs" id="form" autocomplete="off" novalidate aria-label="Eingaben">
+
+      <section class="card" aria-labelledby="h-person">
+        <h2 id="h-person" class="sr-only">Person</h2>
+        <div class="row">
+          <label for="geburtsjahr">Geburtsjahr</label>
+          <div class="input-wrap w-year"><input id="geburtsjahr" inputmode="numeric" data-format="int" value="1990"></div>
+        </div>
+        <div class="row stack">
+          <div class="row-label"><span id="lbl-status">Status</span>
+            <button type="button" class="info" data-tip="Unmittelbar: Arbeitnehmer, Beamte u. a. – Mittelbar: förderberechtigt über den Ehepartner. – Selbstständig: neue Förderung bis unter 67, keine alte Riester-Förderung.">i</button>
+          </div>
+          <div class="seg" role="radiogroup" aria-labelledby="lbl-status">
+            <input type="radio" name="status" id="st-u" value="unmittelbar" checked><label for="st-u">Unmittelbar</label>
+            <input type="radio" name="status" id="st-m" value="mittelbar"><label for="st-m">Mittelbar</label>
+            <input type="radio" name="status" id="st-s" value="selbststaendig"><label for="st-s">Selbstständig</label>
+          </div>
+        </div>
+        <div class="row stack">
+          <div class="row-label"><span id="lbl-fam">Familienstand</span>
+            <button type="button" class="info" data-tip="Verheiratet: Zusammenveranlagung mit Splittingtarif.">i</button>
+          </div>
+          <div class="seg" role="radiogroup" aria-labelledby="lbl-fam">
+            <input type="radio" name="familienstand" id="fs-l" value="ledig" checked><label for="fs-l">Ledig</label>
+            <input type="radio" name="familienstand" id="fs-v" value="verheiratet"><label for="fs-v">Verheiratet<small>zusammen veranlagt</small></label>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-kinder">
+        <div class="card-head" style="margin-bottom:0">
+          <h2 id="h-kinder" style="font-size:17px">Kinder</h2>
+          <button type="button" class="linkbtn" id="kindPlus">+ Kind hinzufügen</button>
+        </div>
+        <p class="leer" id="keineKinder">Keine Kinder erfasst.</p>
+        <div class="kinder-liste" id="kinder"></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-eink">
+        <h2 id="h-eink" class="sr-only">Einkommen und Beitrag</h2>
+        <div class="row">
+          <div class="row-label"><label for="brutto">Brutto Vorjahr</label>
+            <button type="button" class="info" data-tip="Rentenversicherungspflichtiges Bruttojahreseinkommen des Vorjahres – Basis für den Riester-Mindesteigenbeitrag.">i</button>
+          </div>
+          <div class="input-wrap"><input id="brutto" inputmode="decimal" data-format="eur" value="40.000"><span class="unit">€</span></div>
+        </div>
+        <div class="row">
+          <div class="row-label"><label for="zve">Zu versteuerndes Einkommen</label>
+            <button type="button" class="info" data-tip="zvE laut Steuerbescheid, bei Ehepaaren gemeinsam. Optional – leer lassen: grobe Schätzung mit 80 % vom Brutto.">i</button>
+          </div>
+          <div class="input-wrap"><input id="zve" inputmode="decimal" data-format="eur" placeholder="optional"><span class="unit">€</span></div>
+          <p class="hint" id="zveHint"></p>
+        </div>
+        <div class="row">
+          <div class="row-label"><label for="ebMonat">Eigenbeitrag</label>
+            <button type="button" class="info" data-tip="Gefördert wird bis 1.800 € im Jahr. Einzahlung max. 6.840 € im Jahr.">i</button>
+          </div>
+          <div class="input-wrap"><input id="ebMonat" inputmode="decimal" data-format="eur" value="150"><span class="unit">€/Monat</span></div>
+          <div class="chips" role="group" aria-label="Schnellwahl Eigenbeitrag">
+            <button type="button" class="chip" data-eb="10">10 €</button>
+            <button type="button" class="chip" data-eb="25">25 €</button>
+            <button type="button" class="chip" data-eb="150">150 €</button>
+          </div>
+          <p class="hint" id="ebJahr"></p>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-riester">
+        <h2 id="h-riester" class="sr-only">Riester</h2>
+        <div class="row" style="border:0">
+          <label for="riester">Riester-Vertrag vorhanden</label>
+          <span class="switch"><input type="checkbox" role="switch" id="riester"><span class="track" aria-hidden="true"></span></span>
+        </div>
+        <div class="collapse" id="riesterBox">
+          <div class="inner">
+            <div class="row" style="border-top:1px solid var(--line)">
+              <div class="row-label"><label for="riesterGuthaben">Aktuelles Guthaben</label>
+                <button type="button" class="info" data-tip="Laut letzter Standmitteilung.">i</button>
+              </div>
+              <div class="input-wrap"><input id="riesterGuthaben" inputmode="decimal" data-format="eur" value="10.000"><span class="unit">€</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <button type="button" class="disclosure" id="advBtn" aria-expanded="false" aria-controls="adv">
+          Erweiterte Angaben <span class="chev" aria-hidden="true"></span>
+        </button>
+        <div class="collapse" id="adv">
+          <div class="inner">
+            <p class="group-title" style="margin-top:14px">Zeitraum</p>
+            <div class="row">
+              <div class="row-label"><label for="rentenbeginnAlter">Rentenbeginn mit</label>
+                <button type="button" class="info" data-tip="65 bis 70 Jahre. AVD-Auszahlung frühestens mit 65.">i</button>
+              </div>
+              <div class="stepper">
+                <button type="button" data-step="-1" aria-label="Rentenbeginn ein Jahr früher">−</button>
+                <input id="rentenbeginnAlter" inputmode="numeric" data-format="int" value="67" aria-label="Rentenbeginn-Alter">
+                <button type="button" data-step="1" aria-label="Rentenbeginn ein Jahr später">+</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="row-label"><label for="startjahr">Startjahr</label>
+                <button type="button" class="info" data-tip="Erstes Beitragsjahr. Neue Förderung ab Beitragsjahr 2027.">i</button>
+              </div>
+              <div class="input-wrap w-year"><input id="startjahr" inputmode="numeric" data-format="int"></div>
+            </div>
+
+            <p class="group-title">Förderung</p>
+            <div class="collapse" id="partnerBox">
+              <div class="inner">
+                <div class="row">
+                  <div class="row-label"><label for="ebPartner">Eigenbeitrag Partner</label>
+                    <button type="button" class="info" data-tip="Jahres-Eigenbeitrag des unmittelbar berechtigten Partners – Basis für Grund- und Kinderzulage bei mittelbarer Berechtigung.">i</button>
+                  </div>
+                  <div class="input-wrap"><input id="ebPartner" inputmode="decimal" data-format="eur" value="1.800"><span class="unit">€/Jahr</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="row">
+              <div class="row-label"><label for="bonusErhalten">Berufseinsteigerbonus schon erhalten</label>
+                <button type="button" class="info" data-tip="200 € einmalig im ersten Jahr, nur für unmittelbar Berechtigte unter 25.">i</button>
+              </div>
+              <span class="switch"><input type="checkbox" role="switch" id="bonusErhalten"><span class="track" aria-hidden="true"></span></span>
+            </div>
+            <div class="row">
+              <div class="row-label"><label for="grenzsteuersatz">Grenzsteuersatz manuell</label>
+                <button type="button" class="info" data-tip="Optional. Überschreibt die Tarifberechnung: Steuerersparnis = Abzug × Grenzsteuersatz.">i</button>
+              </div>
+              <div class="input-wrap w-pct"><input id="grenzsteuersatz" inputmode="decimal" data-format="pct" placeholder="Tarif"><span class="unit">%</span></div>
+            </div>
+
+            <p class="group-title">Altersvorsorgedepot</p>
+            <div class="row stack">
+              <span id="lbl-szen" class="sr-only">Renditeszenario</span>
+              <div class="seg" role="radiogroup" aria-labelledby="lbl-szen">
+                <input type="radio" name="szenario" id="sz-p" value="3"><label for="sz-p">Pessimistisch<small>3 %</small></label>
+                <input type="radio" name="szenario" id="sz-n" value="5" checked><label for="sz-n">Neutral<small>5 %</small></label>
+                <input type="radio" name="szenario" id="sz-o" value="7"><label for="sz-o">Optimistisch<small>7 %</small></label>
+              </div>
+            </div>
+            <div class="row">
+              <label for="avdRendite">Rendite vor Kosten</label>
+              <div class="input-wrap w-pct"><input id="avdRendite" inputmode="decimal" data-format="pct" value="5,0"><span class="unit">% p. a.</span></div>
+            </div>
+            <div class="row">
+              <div class="row-label"><label for="avdKosten">Effektivkosten</label>
+                <button type="button" class="info" data-tip="Renditeminderung durch Kosten pro Jahr.">i</button>
+              </div>
+              <div class="input-wrap w-pct"><input id="avdKosten" inputmode="decimal" data-format="pct" value="1,0"><span class="unit">% p. a.</span></div>
+            </div>
+
+            <div class="collapse" id="riesterAdv">
+              <div class="inner">
+                <p class="group-title">Riester-Vertrag</p>
+                <div class="row">
+                  <div class="row-label"><label for="riesterRendite">Rendite vor Kosten</label></div>
+                  <div class="input-wrap w-pct"><input id="riesterRendite" inputmode="decimal" data-format="pct" value="3,0"><span class="unit">% p. a.</span></div>
+                </div>
+                <div class="row">
+                  <div class="row-label"><label for="riesterKosten">Effektivkosten</label>
+                    <button type="button" class="info" data-tip="Laut Produktinformationsblatt.">i</button>
+                  </div>
+                  <div class="input-wrap w-pct"><input id="riesterKosten" inputmode="decimal" data-format="pct" value="1,5"><span class="unit">% p. a.</span></div>
+                </div>
+                <div class="row">
+                  <div class="row-label"><label for="riesterGarantie">Garantiertes Kapital</label>
+                    <button type="button" class="info" data-tip="Optional: garantiertes Kapital zum Rentenbeginn laut Vertrag.">i</button>
+                  </div>
+                  <div class="input-wrap"><input id="riesterGarantie" inputmode="decimal" data-format="eur" placeholder="optional"><span class="unit">€</span></div>
+                </div>
+                <div class="row">
+                  <div class="row-label"><label for="rentenfaktor">Rentenfaktor</label>
+                    <button type="button" class="info" data-tip="Optional: Monatsrente in € je 10.000 € Kapital laut Vertrag. Ergibt für A und B eine lebenslange Rente.">i</button>
+                  </div>
+                  <div class="input-wrap"><input id="rentenfaktor" inputmode="decimal" data-format="eur" placeholder="optional"><span class="unit">€</span></div>
+                </div>
+
+                <p class="group-title">Wechselkosten</p>
+                <div class="row">
+                  <div class="row-label"><label for="wechselAlt">Alter Anbieter</label>
+                    <button type="button" class="info" data-tip="Je Anbieter max. 150 €. Mindern das übertragene Guthaben in Szenario C.">i</button>
+                  </div>
+                  <div class="input-wrap w-pct"><input id="wechselAlt" inputmode="decimal" data-format="eur" value="150"><span class="unit">€</span></div>
+                </div>
+                <div class="row">
+                  <label for="wechselNeu">Neuer Anbieter</label>
+                  <div class="input-wrap w-pct"><input id="wechselNeu" inputmode="decimal" data-format="eur" value="150"><span class="unit">€</span></div>
+                </div>
+              </div>
+            </div>
+
+            <p class="group-title">Auszahlung</p>
+            <div class="row">
+              <div class="row-label"><label for="auszahlZins">Zins in der Auszahlphase</label>
+                <button type="button" class="info" data-tip="Verzinsung des Restkapitals im Auszahlplan bis 85.">i</button>
+              </div>
+              <div class="input-wrap w-pct"><input id="auszahlZins" inputmode="decimal" data-format="pct" value="3,0"><span class="unit">% p. a.</span></div>
+            </div>
+            <div class="row">
+              <div class="row-label"><label for="teilkapital">Teilkapital</label>
+                <button type="button" class="info" data-tip="Einmalige Entnahme zu Rentenbeginn, 0 bis 30 %. Wird separat ausgewiesen.">i</button>
+              </div>
+              <div class="input-wrap w-pct"><input id="teilkapital" inputmode="decimal" data-format="pct" value="0"><span class="unit">%</span></div>
+            </div>
+            <div class="row">
+              <div class="row-label"><label for="inflation">Inflation</label>
+                <button type="button" class="info" data-tip="Für die Anzeige „in heutiger Kaufkraft“ (Schalter im Ergebnis).">i</button>
+              </div>
+              <div class="input-wrap w-pct"><input id="inflation" inputmode="decimal" data-format="pct" value="2,0"><span class="unit">% p. a.</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </form>
+
+    <!-- ================= Ergebnisse ================= -->
+    <section class="results" aria-label="Ergebnisse">
+      <div class="warnungen" id="warnungen" hidden></div>
+
+      <section class="card" aria-labelledby="h-f1">
+        <div class="card-head">
+          <h2 id="h-f1">Förderung im ersten Jahr</h2>
+          <span class="muted small" id="f1-jahr"></span>
+        </div>
+        <div class="hero">
+          <div>
+            <div class="kpi-label">Förderquote
+              <button type="button" class="info" data-tip="Förderung gesamt (Zulagen + Steuer-Mehrerstattung) ÷ Eigenbeitrag.">i</button>
+            </div>
+            <div class="kpi-big" id="f1-quote" aria-live="polite">–</div>
+          </div>
+          <div class="hero-side">
+            <div class="kpi-small">
+              <div class="kpi-label">Staatsanteil
+                <button type="button" class="info" data-tip="Förderung ÷ (Eigenbeitrag + Förderung).">i</button>
+              </div>
+              <div class="v" id="f1-staat">–</div>
+            </div>
+            <div class="kpi-small">
+              <div class="kpi-label">Netto-Aufwand
+                <button type="button" class="info" data-tip="(Eigenbeitrag − Steuer-Mehrerstattung) ÷ 12.">i</button>
+              </div>
+              <div class="v" id="f1-netto">–</div>
+            </div>
+          </div>
+        </div>
+        <dl class="rows" id="f1-rows"></dl>
+        <p class="foot" id="f1-steuer"></p>
+        <ul class="tips" id="tipps" aria-label="Tipps"></ul>
+      </section>
+
+      <section class="card" aria-labelledby="v-titel">
+        <div class="card-head">
+          <h2 id="v-titel">Vergleich</h2>
+          <div class="head-toggles">
+            <span class="mini-toggle" id="bdWrap"><label for="zeigeBD">B und D zeigen</label>
+              <span class="switch sm"><input type="checkbox" role="switch" id="zeigeBD"><span class="track" aria-hidden="true"></span></span></span>
+            <span class="mini-toggle"><label for="kaufkraft">Heutige Kaufkraft</label>
+              <span class="switch sm"><input type="checkbox" role="switch" id="kaufkraft"><span class="track" aria-hidden="true"></span></span></span>
+          </div>
+        </div>
+        <p class="sub" id="v-sub"></p>
+        <div id="vergleich"></div>
+        <p class="breakeven" id="breakeven"></p>
+      </section>
+
+      <section class="card" aria-labelledby="h-chart">
+        <div class="card-head"><h2 id="h-chart">Kapitalverlauf</h2><span class="muted small" id="chart-sub"></span></div>
+        <div class="legend" id="legende"></div>
+        <div class="chart" id="chart"></div>
+      </section>
+
+      <section class="card notes" aria-labelledby="h-notes">
+        <h2 id="h-notes">Hinweise für die Beratung</h2>
+        <ul id="hinweise"></ul>
+      </section>
+    </section>
+  </main>
+</div>
+
+<script src="calc.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  const HEUTE = new Date().getFullYear();
+  const $ = (sel, el) => (el || document).querySelector(sel);
+  const $$ = (sel, el) => Array.from((el || document).querySelectorAll(sel));
+  const SVGNS = 'http://www.w3.org/2000/svg';
+
+  /* ---------- Formatierung ---------- */
+  const nfEur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+  const nf2 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
+  const nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
+  const nfPct1 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+  const nfIn = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
+  const NB = ' ';
+  const ok = (x) => typeof x === 'number' && isFinite(x);
+  const nz = (x) => (Math.abs(x) < 0.005 ? 0 : x);
+  const eur = (x) => (ok(x) ? nfEur.format(nz(x)) : '–');
+  const pct = (x) => (ok(x) ? nf2.format(nz(x * 100)) + NB + '%' : '–');
+  const sEur = (x) => (ok(x) ? (nz(x) > 0 ? '+' : '') + nfEur.format(nz(x)) : '–');
+  const sPct = (x) => (ok(x) ? (nz(x * 100) > 0 ? '+' : '') + nf1.format(nz(x * 100)) + NB + '%' : '–');
+
+  /** Deutsche Zahleneingabe: „1.234,5“, „1234.5“, „42.000“ → Zahl; leer → null; Unsinn → NaN. */
+  function parseDe(str) {
+    let s = String(str == null ? '' : str).replace(/[€%\s ]/g, '');
+    if (s === '') return null;
+    let neg = false;
+    if (/^[-−–]/.test(s)) { neg = true; s = s.slice(1); }
+    if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+    else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    if (!/^(\d+\.?\d*|\.\d+)$/.test(s)) return NaN;
+    const v = parseFloat(s);
+    return neg ? -v : v;
+  }
+
+  function formatFeld(input) {
+    const v = parseDe(input.value);
+    if (!ok(v)) return;
+    const f = input.dataset.format;
+    if (f === 'int') input.value = String(Math.round(v));
+    else if (f === 'pct') input.value = nfPct1.format(v);
+    else if (f === 'eur') input.value = nfIn.format(v);
+  }
+
+  /* ---------- DOM-Helfer ---------- */
+  function h(tag, attrs) {
+    const el = document.createElement(tag);
+    if (attrs) {
+      for (const k of Object.keys(attrs)) {
+        const v = attrs[k];
+        if (v == null || v === false) continue;
+        if (k === 'class') el.className = v;
+        else if (k === 'text') el.textContent = v;
+        else el.setAttribute(k, v === true ? '' : v);
+      }
+    }
+    for (let i = 2; i < arguments.length; i++) {
+      const c = arguments[i];
+      const list = Array.isArray(c) ? c : [c];
+      for (const x of list) if (x != null && x !== false) el.append(x.nodeType ? x : document.createTextNode(String(x)));
+    }
+    return el;
+  }
+  function sv(tag, attrs) {
+    const el = document.createElementNS(SVGNS, tag);
+    for (const k of Object.keys(attrs || {})) if (attrs[k] != null) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+  const info = (tip) => h('button', { type: 'button', class: 'info', 'data-tip': tip, 'aria-label': 'Info: ' + tip }, 'i');
+
+  function setOpen(el, open) {
+    el.classList.toggle('open', open);
+    el.inert = !open;
+  }
+
+  /* ---------- Tooltip (Info-Icons) ---------- */
+  const tip = h('div', { class: 'tooltip', role: 'tooltip', id: 'tooltip' });
+  document.body.append(tip);
+  let tipFor = null;
+  function showTip(btn) {
+    tip.textContent = btn.dataset.tip;
+    tip.classList.add('show');
+    tipFor = btn;
+    const r = btn.getBoundingClientRect();
+    const tw = tip.offsetWidth;
+    const th = tip.offsetHeight;
+    let left = r.left + r.width / 2 - tw / 2;
+    left = Math.max(8, Math.min(left, window.innerWidth - tw - 8));
+    let top = r.top - th - 8;
+    if (top < 8) top = r.bottom + 8;
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+  }
+  function hideTip() { tip.classList.remove('show'); tipFor = null; }
+  document.addEventListener('pointerover', (e) => {
+    const b = e.target.closest && e.target.closest('.info');
+    if (b && e.pointerType === 'mouse') showTip(b);
+  });
+  document.addEventListener('pointerout', (e) => {
+    const b = e.target.closest && e.target.closest('.info');
+    if (b && e.pointerType === 'mouse' && !b.contains(e.relatedTarget)) hideTip();
+  });
+  document.addEventListener('focusin', (e) => {
+    if (e.target.matches && e.target.matches('.info:focus-visible')) showTip(e.target);
+  });
+  document.addEventListener('focusout', (e) => { if (e.target === tipFor) hideTip(); });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('.info');
+    if (b) { e.preventDefault(); showTip(b); } else hideTip();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
+  window.addEventListener('scroll', hideTip, { passive: true, capture: true });
+
+  /* ---------- Kinder ---------- */
+  let kindSeq = 0;
+  const kinderBox = $('#kinder');
+
+  function switchEl(id, checked) {
+    return h('span', { class: 'switch' },
+      h('input', { type: 'checkbox', role: 'switch', id, checked: !!checked }),
+      h('span', { class: 'track', 'aria-hidden': 'true' }));
+  }
+
+  function kindHinzufuegen(daten) {
+    const d = daten || {};
+    const n = ++kindSeq;
+    const id = 'k' + n;
+    const gj = h('input', { id: id + '-gj', class: 'kind-gj', inputmode: 'numeric', 'data-format': 'int', placeholder: 'Jahrgang', value: d.geburtsjahr || null });
+    const del = h('button', { type: 'button', class: 'linkbtn danger kind-del' }, 'Entfernen');
+    const kind = h('div', { class: 'kind' },
+      h('div', { class: 'kind-head' }, h('span', { class: 'kind-title' }, 'Kind'), del),
+      h('div', { class: 'row', 'data-err': 'kind' },
+        h('label', { for: id + '-gj' }, 'Geburtsjahr'),
+        h('div', { class: 'input-wrap w-year' }, gj)),
+      h('div', { class: 'row' },
+        h('div', { class: 'row-label' }, h('label', { for: id + '-zu' }, 'Kinderzulage diesem Vertrag zugeordnet'),
+          info('Jedes Kind zählt nur bei einem Elternteil.')),
+        switchEl(id + '-zu', d.zugeordnet !== false)),
+      h('div', { class: 'row' },
+        h('div', { class: 'row-label' }, h('label', { for: id + '-25' }, 'Kindergeld bis 25 wegen Ausbildung'),
+          info('Sonst Kinderzulage bis einschließlich des Jahres, in dem das Kind 18 wird.')),
+        switchEl(id + '-25', !!d.bis25)));
+    const wrap = h('div', { class: 'collapse kind-wrap' }, h('div', { class: 'inner' }, kind));
+    kinderBox.append(wrap);
+    void wrap.offsetHeight; // Reflow, damit das Aufklappen animiert
+    setOpen(wrap, true);
+    del.addEventListener('click', () => {
+      wrap.dataset.removed = '1';
+      setOpen(wrap, false);
+      setTimeout(() => { wrap.remove(); kinderTitel(); }, 320);
+      kinderTitel();
+      rechnen();
+    });
+    kinderTitel();
+    return gj;
+  }
+
+  function kinderAktiv() { return $$('.kind-wrap', kinderBox).filter((w) => !w.dataset.removed); }
+
+  function kinderTitel() {
+    const aktiv = kinderAktiv();
+    aktiv.forEach((w, i) => {
+      $('.kind-title', w).textContent = 'Kind ' + (i + 1);
+      $('.kind-del', w).setAttribute('aria-label', 'Kind ' + (i + 1) + ' entfernen');
+    });
+    $('#keineKinder').hidden = aktiv.length > 0;
+  }
+
+  $('#kindPlus').addEventListener('click', () => {
+    const feld = kindHinzufuegen({});
+    rechnen();
+    feld.focus({ preventScroll: true });
+  });
+
+  /* ---------- Eingaben lesen ---------- */
+  const startInput = $('#startjahr');
+  startInput.value = String(Math.max(CONFIG.neu.abBeitragsjahr, HEUTE));
+
+  function lesen() {
+    const lokal = {};
+    const num = (id, teiler) => {
+      const v = parseDe($('#' + id).value);
+      if (Number.isNaN(v)) { lokal[id] = 'Bitte eine Zahl eingeben.'; return null; }
+      return v === null ? null : v / (teiler || 1);
+    };
+    const radio = (name) => { const r = $('input[name="' + name + '"]:checked'); return r ? r.value : null; };
+    const kinder = kinderAktiv().map((w, i) => {
+      const feld = $('.kind-gj', w);
+      const v = parseDe(feld.value);
+      if (Number.isNaN(v)) lokal['kind' + i] = 'Bitte ein Jahr eingeben.';
+      return {
+        geburtsjahr: ok(v) ? v : null,
+        leer: v === null,
+        zugeordnet: $('input[id$="-zu"]', w).checked,
+        bis25: $('input[id$="-25"]', w).checked,
+      };
+    });
+    const input = {
+      geburtsjahr: num('geburtsjahr'),
+      status: radio('status'),
+      verheiratet: radio('familienstand') === 'verheiratet',
+      kinder: kinder.filter((k) => !k.leer),
+      brutto: num('brutto'),
+      zve: num('zve'),
+      ebMonat: num('ebMonat'),
+      riester: $('#riester').checked,
+      riesterGuthaben: num('riesterGuthaben'),
+      rentenbeginnAlter: num('rentenbeginnAlter'),
+      startjahr: num('startjahr'),
+      ebPartner: num('ebPartner'),
+      bonusErhalten: $('#bonusErhalten').checked,
+      grenzsteuersatz: num('grenzsteuersatz', 100),
+      avdRendite: num('avdRendite', 100),
+      avdKosten: num('avdKosten', 100),
+      riesterRendite: num('riesterRendite', 100),
+      riesterKosten: num('riesterKosten', 100),
+      riesterGarantie: num('riesterGarantie'),
+      rentenfaktor: num('rentenfaktor'),
+      wechselAlt: num('wechselAlt'),
+      wechselNeu: num('wechselNeu'),
+      auszahlZins: num('auszahlZins', 100),
+      teilkapital: num('teilkapital', 100),
+      inflation: num('inflation', 100),
+      kaufkraft: $('#kaufkraft').checked,
+    };
+    // Kinderfehler aus calc.js beziehen sich auf die gefilterte Liste – Index zurückübersetzen.
+    const kindIndex = [];
+    kinder.forEach((k, i) => { if (!k.leer) kindIndex.push(i); });
+    return { input, lokal, kindIndex };
+  }
+
+  /* ---------- Fehleranzeige ---------- */
+  function zeigeFehler(fehler) {
+    $$('.err').forEach((e) => e.remove());
+    $$('.input-wrap.invalid').forEach((e) => e.classList.remove('invalid'));
+    $$('[aria-invalid]').forEach((e) => { e.removeAttribute('aria-invalid'); e.removeAttribute('aria-describedby'); });
+    const kinder = kinderAktiv();
+    for (const key of Object.keys(fehler)) {
+      let feld = null;
+      let row = null;
+      const m = /^kind(\d+)$/.exec(key);
+      if (m) {
+        const w = kinder[+m[1]];
+        if (!w) continue;
+        feld = $('.kind-gj', w);
+      } else if (key === 'status') {
+        row = $('#lbl-status').closest('.row');
+      } else {
+        feld = document.getElementById(key);
+      }
+      if (feld) row = feld.closest('.row');
+      if (!row) continue;
+      const id = 'err-' + key;
+      row.append(h('p', { class: 'err', id }, fehler[key]));
+      if (feld) {
+        feld.setAttribute('aria-invalid', 'true');
+        feld.setAttribute('aria-describedby', id);
+        const wrap = feld.closest('.input-wrap');
+        if (wrap) wrap.classList.add('invalid');
+      }
+    }
+  }
+
+  /* ---------- Darstellung: erstes Jahr ---------- */
+  function rowsAusgeben(dl, rows) {
+    dl.textContent = '';
+    for (const r of rows) {
+      const dt = h('dt', null, r.label, r.tip ? info(r.tip) : null);
+      dl.append(h('div', { class: 'r' + (r.cls ? ' ' + r.cls : '') }, dt, h('dd', null, r.wert)));
+    }
+  }
+
+  function renderErstesJahr(res) {
+    const e = res.erstes;
+    const n = e.neu;
+    const w = res.werte;
+    $('#f1-jahr').textContent = res.werte.riester ? e.jahr + ' · AVD bzw. neue Förderung' : String(e.jahr);
+    $('#f1-quote').textContent = n.berechtigt ? pct(e.quote) : '–';
+    $('#f1-staat').textContent = n.berechtigt ? pct(e.staatsanteil) : '–';
+    $('#f1-netto').textContent = '';
+    $('#f1-netto').append(eur(e.nettoMonat), h('small', null, ' / Monat'));
+
+    const mehrTip = n.steuervorteil
+      ? `Günstigerprüfung: Steuerersparnis aus dem Sonderausgabenabzug (${eur(n.ersparnis)}) minus Grund- und Kinderzulage. Fließt aufs Konto, nicht in den Vertrag.`
+      : 'Mittelbar Berechtigte haben keinen eigenen Steuervorteil.';
+    const rows = [
+      { label: 'Eigenbeitrag', wert: eur(e.eb) + ' / Jahr' },
+      { label: 'Grundzulage', wert: eur(n.grund), cls: n.grund ? '' : 'dim' },
+      { label: e.kinder === 1 ? 'Kinderzulage (1 Kind)' : `Kinderzulage (${e.kinder} Kinder)`, wert: eur(n.kind), cls: n.kind ? '' : 'dim' },
+      { label: 'Berufseinsteigerbonus', wert: eur(n.bonus), cls: n.bonus ? '' : 'dim' },
+      { label: 'Steuer-Mehrerstattung', tip: mehrTip, wert: n.steuervorteil ? eur(n.mehrerstattung) : 'kein eigener Vorteil', cls: n.mehrerstattung ? '' : 'dim' },
+      { label: 'Förderung gesamt', wert: eur(n.gesamt), cls: 'sum' },
+    ];
+    if (!n.berechtigt) rows.splice(1, 4, { label: 'Förderung', wert: 'nicht förderberechtigt', cls: 'dim' });
+    rowsAusgeben($('#f1-rows'), rows);
+
+    const teile = [];
+    if (n.steuervorteil && n.berechtigt) {
+      teile.push(`Sonderausgabenabzug ${eur(n.abzug)} · Steuerersparnis ${eur(n.ersparnis)}`);
+    }
+    if (w.grenzsteuersatz !== null) {
+      teile.push(`Grenzsteuersatz ${nf2.format(w.grenzsteuersatz * 100)} % (manuell)`);
+    } else {
+      teile.push(`zvE ${eur(res.zve)}${res.zveGeschaetzt ? ' (geschätzt: 80 % vom Brutto)' : ''} · ${w.verheiratet ? 'Splittingtarif' : 'Grundtarif'} ${CONFIG.steuer.tarifjahr}`);
+    }
+    teile.push('ohne Soli und Kirchensteuer');
+    $('#f1-steuer').textContent = teile.join(' · ');
+
+    const ul = $('#tipps');
+    ul.textContent = '';
+    for (const t of res.tipps) ul.append(h('li', null, t));
+  }
+
+  /* ---------- Darstellung: Vergleich ---------- */
+  const BESCHREIBUNG = {
+    A: 'Riester-Vertrag weiterführen, alte Förderung.',
+    B: 'Bestehenden Vertrag auf die neue Förderung umstellen; Rendite und Kosten wie bisher.',
+    C: 'Guthaben abzüglich Wechselkosten ins AVD übertragen, neue Förderung.',
+    D: 'Riester beitragsfrei ruhen lassen; Beiträge fließen in ein neues AVD mit neuer Förderung.',
+  };
+
+  function sichtbareIds(res) {
+    if (!res.werte.riester) return ['AVD'];
+    return $('#zeigeBD').checked ? ['A', 'B', 'C', 'D'] : ['A', 'C'];
+  }
+
+  function zeilen(res) {
+    const w = res.werte;
+    const z = [
+      { gruppe: 'Förderung' },
+      { label: 'Förderung 1. Jahr', f: (s) => eur(s.foerderungJahr1) },
+      { label: 'Förderquote 1. Jahr', f: (s) => pct(s.quoteJahr1) },
+      { label: 'Förderung Laufzeit', f: (s) => eur(s.foerderungLaufzeit) },
+      { label: 'Förderquote Laufzeit', f: (s) => pct(s.quoteLaufzeit) },
+      { gruppe: `Summen über ${res.laufzeit} ${res.laufzeit === 1 ? 'Jahr' : 'Jahre'}` },
+      { label: 'Eigenbeiträge', f: (s) => eur(s.summeEB) },
+      { label: 'Zulagen', f: (s) => eur(s.summeZulagen) },
+      { label: 'Steuererstattungen', tip: 'Steuer-Mehrerstattung aus der Günstigerprüfung – fließt aufs Konto, nicht in den Vertrag.', f: (s) => eur(s.summeSteuer) },
+      { gruppe: `Rentenbeginn ${res.rentenbeginnJahr} · mit ${w.rentenbeginnAlter}` },
+      { label: 'Startkapital', tip: 'C: Guthaben abzüglich beider Wechselkosten. D: ruhendes Riester-Guthaben.', f: (s) => eur(s.start) },
+      { label: 'Kapital bei Rentenbeginn', strong: true, f: (s) => eur(s.kapitalAnzeige) },
+    ];
+    if (w.teilkapital > 0) {
+      z.push({ label: `Teilkapital (${nf2.format(w.teilkapital * 100)} %)`, f: (s) => eur(s.teilkapitalAnzeige) });
+    }
+    z.push({
+      label: `Monatsrate bis ${CONFIG.auszahlung.planBisAlter}`,
+      tip: `Auszahlplan bis ${CONFIG.auszahlung.planBisAlter} mit ${nf2.format(w.auszahlZins * 100)} % Zins${w.teilkapital > 0 ? ', nach Teilkapital' : ''}.`,
+      f: (s) => eur(s.rateAnzeige),
+    });
+    if (w.rentenfaktor) {
+      z.push({ label: 'Lebenslange Rente', tip: 'Kapital ÷ 10.000 × Rentenfaktor laut Vertrag (nur A und B).', f: (s) => (s.rente === null ? '–' : eur(s.renteAnzeige)) });
+    }
+    z.push({ label: 'Garantie', f: (s) => (s.garantie.betrag !== null ? eur(s.garantie.betragAnzeige) : s.garantie.text) });
+    z.push({ label: 'Differenz zu A', f: (s) => (s.id === 'A' ? 'Referenz' : [sEur(s.diffAAnzeige), sPct(s.diffAProzent)]) });
+    return z;
+  }
+
+  function zelle(wert) {
+    if (Array.isArray(wert)) return [wert[0], h('span', { class: 'sub2' }, wert[1])];
+    return wert;
+  }
+
+  function renderVergleich(res) {
+    const box = $('#vergleich');
+    box.textContent = '';
+    const w = res.werte;
+    $('#bdWrap').hidden = !w.riester;
+    $('#v-titel').textContent = w.riester ? 'Vergleich der Wege' : 'Altersvorsorgedepot';
+    const sub = [];
+    sub.push(w.riester ? `Gleicher Eigenbeitrag (${eur(res.eb)} / Jahr) in allen Wegen.` : `Eigenbeitrag ${eur(res.eb)} / Jahr, ${res.laufzeit} Jahre.`);
+    if (w.kaufkraft) sub.push(`Kapital, Raten und Garantie in heutiger Kaufkraft (${nf2.format(w.inflation * 100)} % Inflation p. a.).`);
+    $('#v-sub').textContent = sub.join(' ');
+
+    const ids = sichtbareIds(res);
+    const liste = res.szenarien.filter((s) => ids.includes(s.id));
+
+    if (!w.riester) {
+      renderAvd(box, res, liste[0]);
+      $('#breakeven').textContent = '';
+      return;
+    }
+
+    let best = null;
+    for (const s of liste) if (!best || s.kapital > best.kapital + 0.005) best = s;
+    const istBest = (s) => liste.length > 1 && best && s.id === best.id;
+    const z = zeilen(res);
+
+    // Tabelle (Desktop)
+    const thead = h('thead', null, h('tr', null,
+      h('th', { scope: 'col' }, h('span', { class: 'sr-only' }, 'Kennzahl')),
+      liste.map((s) => h('th', { scope: 'col', class: istBest(s) ? 'best' : null },
+        h('div', { class: 'sc-head' },
+          h('span', { class: 'sc-id' }, s.id, info(BESCHREIBUNG[s.id])),
+          h('span', { class: 'sc-name' }, s.name),
+          istBest(s) ? h('span', { class: 'badge' }, 'Höchstes Kapital') : null)))));
+    const tbody = h('tbody');
+    for (const r of z) {
+      if (r.gruppe) {
+        tbody.append(h('tr', { class: 'grp' }, h('th', { scope: 'colgroup', colspan: liste.length + 1 }, r.gruppe)));
+        continue;
+      }
+      tbody.append(h('tr', { class: r.strong ? 'strong' : null },
+        h('th', { scope: 'row' }, h('span', { class: 'lbl' }, r.label, r.tip ? info(r.tip) : null)),
+        liste.map((s) => h('td', { class: istBest(s) ? 'best' : null }, zelle(r.f(s))))));
+    }
+    box.append(h('div', { class: 'tbl-wrap' }, h('table', { class: 'cmp' }, thead, tbody)));
+
+    // Karten (mobil)
+    const karten = h('div', { class: 'karten' });
+    for (const s of liste) {
+      const dl = h('dl', { class: 'rows' });
+      for (const r of z) {
+        if (r.gruppe) { dl.append(h('div', { class: 'grp' }, r.gruppe)); continue; }
+        const v = r.f(s);
+        dl.append(h('div', { class: 'r' + (r.strong ? ' sum' : '') },
+          h('dt', null, r.label),
+          h('dd', null, Array.isArray(v) ? v[0] + ' · ' + v[1] : v)));
+      }
+      karten.append(h('div', { class: 'sc-card' + (istBest(s) ? ' best' : '') },
+        h('h3', null, `${s.id} · ${s.name}`, istBest(s) ? h('span', { class: 'badge' }, 'Höchstes Kapital') : null),
+        h('p', { class: 'desc' }, BESCHREIBUNG[s.id]),
+        dl));
+    }
+    box.append(karten);
+
+    // Break-even
+    const be = res.breakEven;
+    const bp = $('#breakeven');
+    if (!be) bp.textContent = '';
+    else if (be.status === 'ok') {
+      bp.textContent = '';
+      bp.append('Ab ', h('strong', null, nf2.format(be.rendite * 100) + NB + '%'),
+        ` AVD-Rendite vor Kosten bringt C mehr Kapital als A (bei ${nfPct1.format(w.avdKosten * 100)} % Effektivkosten).`);
+    } else if (be.status === 'immer') {
+      bp.textContent = 'C bringt bei jeder realistischen AVD-Rendite mehr Kapital als A.';
+    } else {
+      bp.textContent = 'Auch mit 30 % AVD-Rendite vor Kosten bringt C nicht mehr Kapital als A.';
+    }
+  }
+
+  function renderAvd(box, res, s) {
+    const w = res.werte;
+    const stats = [
+      ['Monatsrate bis ' + CONFIG.auszahlung.planBisAlter, eur(s.rateAnzeige)],
+    ];
+    if (w.teilkapital > 0) stats.push([`Teilkapital (${nf2.format(w.teilkapital * 100)} %)`, eur(s.teilkapitalAnzeige)]);
+    stats.push(
+      ['Förderquote Laufzeit', pct(s.quoteLaufzeit)],
+      ['Förderung Laufzeit', eur(s.foerderungLaufzeit)],
+      ['Eigenbeiträge', eur(s.summeEB)],
+      ['Zulagen', eur(s.summeZulagen)],
+      ['Steuererstattungen', eur(s.summeSteuer)],
+      ['Garantie', 'keine'],
+    );
+    box.append(
+      h('div', { class: 'kpi-label' }, `Kapital bei Rentenbeginn ${res.rentenbeginnJahr} · mit ${w.rentenbeginnAlter}`),
+      h('div', { class: 'kpi-mid' }, eur(s.kapitalAnzeige)),
+      h('div', { class: 'stat-grid' }, stats.map(([l, v]) =>
+        h('div', { class: 'stat' }, h('div', { class: 'kpi-label' }, l), h('div', { class: 'v' }, v)))));
+  }
+
+  /* ---------- Darstellung: Diagramm ---------- */
+  const FARBE = { A: 'var(--s-a)', B: 'var(--s-b)', C: 'var(--s-c)', D: 'var(--s-d)', AVD: 'var(--s-c)' };
+  const STRICH = { A: null, B: '6 4', C: null, D: '1 4', AVD: null };
+  const LEGENDE_STIL = { A: 'solid', B: 'dashed', C: 'solid', D: 'dotted', AVD: 'solid' };
+  let letzteRes = null;
+
+  /** Runde Achsenschritte (1, 2, 2,5, 5 × 10^k) mit 3–5 Intervallen und möglichst wenig Leerraum. */
+  function skala(maxV) {
+    if (!(maxV > 0)) return { max: 1000, step: 250 };
+    let best = null;
+    const p0 = Math.pow(10, Math.floor(Math.log10(maxV)) - 2);
+    for (let p = p0; p <= p0 * 1000; p *= 10) {
+      for (const m of [1, 2, 2.5, 5]) {
+        const step = m * p;
+        const n = Math.ceil(maxV / step - 1e-9);
+        if (n < 3 || n > 5) continue;
+        const max = n * step;
+        if (!best || max < best.max) best = { max, step };
+      }
+    }
+    return best || { max: maxV, step: maxV / 4 };
+  }
+  function achse(v) {
+    if (v === 0) return '0 €';
+    if (v >= 1e6) return nf1.format(v / 1e6) + ' Mio. €';
+    return nf1.format(v / 1000) + ' Tsd. €';
+  }
+
+  function renderChart(res) {
+    letzteRes = res;
+    const box = $('#chart');
+    box.textContent = '';
+    const ids = sichtbareIds(res);
+    const serien = res.szenarien.filter((s) => ids.includes(s.id));
+
+    const leg = $('#legende');
+    leg.textContent = '';
+    if (serien.length > 1) {
+      for (const s of serien) {
+        leg.append(h('span', null, h('i', { class: 'key', style: `border-top-color:${FARBE[s.id]};border-top-style:${LEGENDE_STIL[s.id]}` }), `${s.id} · ${s.name}`));
+      }
+    }
+    $('#chart-sub').textContent = res.kaufkraft ? 'heutige Kaufkraft' : 'nominal';
+
+    const N = res.laufzeit;
+    if (N < 1) { box.append(h('p', { class: 'muted small' }, 'Keine Ansparphase – kein Verlauf.')); return; }
+
+    const W = Math.max(280, Math.round(box.clientWidth || 600));
+    const H = W < 520 ? 220 : 260;
+    const P = { l: 66, r: 26, t: 12, b: 28 };
+    const iw = W - P.l - P.r;
+    const ih = H - P.t - P.b;
+    let maxV = 0;
+    for (const s of serien) for (const v of s.verlaufAnzeige) maxV = Math.max(maxV, v);
+    const sk = skala(maxV);
+    const X = (k) => P.l + (k / N) * iw;
+    const Y = (v) => P.t + ih - (v / sk.max) * ih;
+
+    const svg = sv('svg', {
+      viewBox: `0 0 ${W} ${H}`, width: W, height: H, tabindex: 0, role: 'img',
+      'aria-label': 'Kapitalverlauf ' + serien.map((s) => `${s.id}: ${eur(s.kapitalAnzeige)} bei Rentenbeginn`).join(', ') +
+        '. Mit Pfeiltasten durch die Jahre bewegen.',
+    });
+
+    for (let v = 0; v <= sk.max + 1e-6; v += sk.step) {
+      svg.append(sv('line', { x1: P.l, x2: W - P.r, y1: Y(v), y2: Y(v), class: v === 0 ? 'axis' : 'grid' }));
+      const t = sv('text', { x: P.l - 10, y: Y(v) + 4, 'text-anchor': 'end', class: 'tick' });
+      t.textContent = achse(v);
+      svg.append(t);
+    }
+
+    // X-Achse: Start, volle Jahrzehnte, Rentenbeginn
+    const xs = [0];
+    const minAbstand = W < 520 ? 70 : 56;
+    for (let k = 1; k < N; k++) {
+      if ((res.startjahr + k) % 10 === 0 && X(k) - X(xs[xs.length - 1]) >= minAbstand && X(N) - X(k) >= minAbstand) xs.push(k);
+    }
+    xs.push(N);
+    for (const k of xs) {
+      const t = sv('text', { x: X(k), y: H - 8, 'text-anchor': k === 0 ? 'start' : k === N ? 'end' : 'middle', class: 'tick' });
+      t.textContent = String(res.startjahr + k);
+      svg.append(t);
+    }
+
+    for (const s of serien) {
+      const d = s.verlaufAnzeige.map((v, k) => (k ? 'L' : 'M') + X(k).toFixed(1) + ' ' + Y(v).toFixed(1)).join('');
+      const p = sv('path', {
+        d, fill: 'none', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round',
+        'stroke-dasharray': STRICH[s.id],
+      });
+      p.style.stroke = FARBE[s.id];
+      svg.append(p);
+    }
+
+    // Direkte Beschriftung am Linienende (bei mehreren Serien)
+    if (serien.length > 1) {
+      const lbl = serien.map((s) => ({ id: s.id, y: Y(s.verlaufAnzeige[N]) })).sort((a, b) => a.y - b.y);
+      for (let i = 1; i < lbl.length; i++) if (lbl[i].y - lbl[i - 1].y < 13) lbl[i].y = lbl[i - 1].y + 13;
+      const over = lbl.length ? lbl[lbl.length - 1].y - (P.t + ih) : 0;
+      if (over > 0) lbl.forEach((l) => { l.y -= over; });
+      for (const l of lbl) {
+        const t = sv('text', { x: X(N) + 7, y: l.y + 4, class: 'endlbl' });
+        t.textContent = l.id;
+        svg.append(t);
+      }
+    }
+
+    // Hover-Ebene
+    const hover = sv('g', { visibility: 'hidden' });
+    const xline = sv('line', { y1: P.t, y2: P.t + ih, class: 'xhair' });
+    hover.append(xline);
+    const punkte = serien.map((s) => {
+      const c = sv('circle', { r: 4, 'stroke-width': 2 });
+      c.style.fill = FARBE[s.id];
+      c.style.stroke = 'var(--card)';
+      hover.append(c);
+      return c;
+    });
+    svg.append(hover);
+    const flaeche = sv('rect', { x: P.l, y: P.t, width: iw, height: ih, fill: 'transparent' });
+    svg.append(flaeche);
+
+    const tipBox = h('div', { class: 'chart-tip', 'aria-hidden': 'true' });
+    let aktK = N;
+
+    function zeige(k) {
+      aktK = Math.max(0, Math.min(N, k));
+      const x = X(aktK);
+      xline.setAttribute('x1', x);
+      xline.setAttribute('x2', x);
+      serien.forEach((s, i) => {
+        punkte[i].setAttribute('cx', x);
+        punkte[i].setAttribute('cy', Y(s.verlaufAnzeige[aktK]));
+      });
+      hover.setAttribute('visibility', 'visible');
+      const jahr = res.startjahr + aktK - 1;
+      tipBox.textContent = '';
+      tipBox.append(h('div', { class: 't' }, aktK === 0
+        ? `Start ${res.startjahr} · Alter ${res.startjahr - res.werte.geburtsjahr - 1}`
+        : `Ende ${jahr} · Alter ${jahr - res.werte.geburtsjahr}`));
+      const sortiert = serien.map((s) => s).sort((a, b) => b.verlaufAnzeige[aktK] - a.verlaufAnzeige[aktK]);
+      for (const s of sortiert) {
+        tipBox.append(h('div', { class: 'r' },
+          h('i', { class: 'key', style: `border-top-color:${FARBE[s.id]};border-top-style:${LEGENDE_STIL[s.id]}` }),
+          h('span', { class: 'val' }, eur(s.verlaufAnzeige[aktK])),
+          h('span', { class: 'nm' }, serien.length > 1 ? s.id : s.name)));
+      }
+      tipBox.style.display = 'block';
+      const scale = box.clientWidth / W || 1;
+      const px = x * scale;
+      const tw = tipBox.offsetWidth;
+      const left = px + 14 + tw > box.clientWidth ? px - 14 - tw : px + 14;
+      tipBox.style.left = Math.max(0, left) + 'px';
+      tipBox.style.top = P.t * scale + 'px';
+    }
+    function verberge() { hover.setAttribute('visibility', 'hidden'); tipBox.style.display = 'none'; }
+
+    flaeche.addEventListener('pointermove', (e) => {
+      const r = svg.getBoundingClientRect();
+      const x = ((e.clientX - r.left) / r.width) * W;
+      zeige(Math.round(((x - P.l) / iw) * N));
+    });
+    flaeche.addEventListener('pointerleave', verberge);
+    svg.addEventListener('focus', () => zeige(aktK));
+    svg.addEventListener('blur', verberge);
+    svg.addEventListener('keydown', (e) => {
+      const map = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: -1, ArrowUp: 1 };
+      if (e.key in map) { e.preventDefault(); zeige(aktK + map[e.key]); }
+      else if (e.key === 'Home') { e.preventDefault(); zeige(0); }
+      else if (e.key === 'End') { e.preventDefault(); zeige(N); }
+    });
+
+    box.append(svg, tipBox);
+  }
+
+  if (typeof ResizeObserver !== 'undefined') {
+    let breite = 0;
+    new ResizeObserver(() => {
+      const b = $('#chart').clientWidth;
+      if (letzteRes && Math.abs(b - breite) > 1) { breite = b; renderChart(letzteRes); }
+    }).observe($('#chart'));
+  }
+
+  /* ---------- Hinweise & Warnungen ---------- */
+  function renderHinweise(res) {
+    const ul = $('#hinweise');
+    ul.textContent = '';
+    for (const t of res.hinweise) ul.append(h('li', null, t));
+    const wbox = $('#warnungen');
+    wbox.textContent = '';
+    for (const t of res.warnungen) wbox.append(h('p', null, t));
+    wbox.hidden = res.warnungen.length === 0;
+  }
+
+  /* ---------- Dynamische Eingabe-UI ---------- */
+  function syncUi(res) {
+    const w = res.werte;
+    setOpen($('#riesterBox'), w.riester);
+    setOpen($('#riesterAdv'), w.riester);
+    setOpen($('#partnerBox'), w.status === 'mittelbar');
+
+    const zveFeld = $('#zve');
+    const schaetzung = Math.floor(w.brutto * CONFIG.steuer.zveSchaetzungAnteil);
+    zveFeld.placeholder = '≈ ' + nfIn.format(schaetzung);
+    $('#zveHint').textContent = res.zveGeschaetzt ? 'Geschätzt: 80 % vom Brutto' : '';
+
+    $('#ebJahr').textContent = '= ' + eur(res.eb) + ' im Jahr';
+    const ebM = parseDe($('#ebMonat').value);
+    $$('.chip').forEach((c) => c.classList.toggle('active', ok(ebM) && Math.abs(ebM - Number(c.dataset.eb)) < 1e-9));
+
+    const r = parseDe($('#avdRendite').value);
+    $$('input[name="szenario"]').forEach((x) => { x.checked = ok(r) && Math.abs(r - Number(x.value)) < 1e-9; });
+
+    const ra = parseDe($('#rentenbeginnAlter').value);
+    $('.stepper [data-step="-1"]').disabled = ok(ra) && ra <= CONFIG.grenzen.rentenbeginnMin;
+    $('.stepper [data-step="1"]').disabled = ok(ra) && ra >= CONFIG.grenzen.rentenbeginnMax;
+  }
+
+  /* ---------- Hauptschleife ---------- */
+  function rechnen() {
+    const { input, lokal, kindIndex } = lesen();
+    const res = berechne(input, HEUTE);
+    const fehler = Object.assign({}, res.fehler);
+    // Kinder-Indizes aus calc.js (gefilterte Liste) auf die angezeigten Zeilen abbilden
+    const kf = {};
+    for (const k of Object.keys(fehler)) {
+      const m = /^kind(\d+)$/.exec(k);
+      if (m) { kf['kind' + kindIndex[+m[1]]] = fehler[k]; delete fehler[k]; }
+    }
+    Object.assign(fehler, kf, lokal);
+    zeigeFehler(fehler);
+    syncUi(res);
+    renderErstesJahr(res);
+    renderVergleich(res);
+    renderChart(res);
+    renderHinweise(res);
+  }
+
+  /* ---------- Ereignisse ---------- */
+  document.addEventListener('input', (e) => {
+    if (e.target.closest('#form') || e.target.id === 'kaufkraft' || e.target.id === 'zeigeBD') {
+      if (e.target.name === 'szenario') $('#avdRendite').value = nfPct1.format(Number(e.target.value));
+      rechnen();
+    }
+  });
+  document.addEventListener('focusout', (e) => {
+    if (e.target.matches && e.target.matches('input[data-format]')) { formatFeld(e.target); rechnen(); }
+  });
+  $('#form').addEventListener('submit', (e) => e.preventDefault());
+
+  $$('.chip').forEach((c) => c.addEventListener('click', () => {
+    $('#ebMonat').value = c.dataset.eb;
+    rechnen();
+  }));
+
+  $$('.stepper button').forEach((b) => b.addEventListener('click', () => {
+    const feld = $('#rentenbeginnAlter');
+    const v = parseDe(feld.value);
+    const basis = ok(v) ? Math.round(v) : CONFIG.defaults.rentenbeginnAlter;
+    feld.value = String(Math.max(CONFIG.grenzen.rentenbeginnMin, Math.min(CONFIG.grenzen.rentenbeginnMax, basis + Number(b.dataset.step))));
+    rechnen();
+  }));
+
+  $('#advBtn').addEventListener('click', () => {
+    const btn = $('#advBtn');
+    const open = btn.getAttribute('aria-expanded') !== 'true';
+    btn.setAttribute('aria-expanded', String(open));
+    setOpen($('#adv'), open);
+  });
+
+  // Startzustand: eingeklappte Bereiche inaktiv
+  for (const id of ['adv', 'riesterBox', 'riesterAdv', 'partnerBox']) $('#' + id).inert = true;
+  kinderTitel();
+  rechnen();
+})();
+</script>
+</body>
+</html>
